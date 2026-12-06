@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>生日快乐 · 烟花蛋糕</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#05060f}
+  #c{display:block;width:100vw;height:100vh}
+  #hint{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+        color:#ffd166;font:600 22px/1.8 "Microsoft YaHei",Arial,sans-serif;
+        text-shadow:0 0 20px #ff9a00;letter-spacing:2px;cursor:pointer;
+        animation:bl 1.6s ease-in-out infinite}
+  @keyframes bl{0%,100%{opacity:.45}50%{opacity:1}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">♪ 点击屏幕，开始生日祝福 ♪</div>
+<script>
+var NAME = '生日快乐';          /* ← 想写谁的名字，改这里 */
+var cv = document.getElementById('c');
+var g  = cv.getContext('2d');
+var W = 0, H = 0, SC = 1, OX = 0, OY = 0;
+
+function fit(){
+  W = cv.width  = innerWidth;
+  H = cv.height = innerHeight;
+  SC = Math.min(W / 800, H / 600);
+  OX = (W - 800 * SC) / 2;
+  OY = (H - 600 * SC) / 2;
+}
+fit();
+window.addEventListener('resize', fit);
+window.addEventListener('orientationchange', fit);
+
+/* ---------- 静态素材 ---------- */
+var bgStars = [], cakeStars = [], cream = [];
+var c1 = ['#ffffff', '#cfe0ff', '#ffe9a8'];
+var c2 = ['#ffe066', '#ffb347', '#8fd3ff', '#ffffff'];
+for (var i = 0; i < 120; i++)
+  bgStars.push([Math.random()*800, Math.random()*430, Math.random()*1.5+0.6, c1[(Math.random()*3)|0]]);
+for (var i = 0; i < 38; i++)
+  cakeStars.push([290+Math.random()*220, 386+Math.random()*80, Math.random()*3+2.5, c2[(Math.random()*4)|0]]);
+for (var i = 0; i < 11; i++)
+  cream.push([302+i*19.6, 380+(Math.random()*6-3), Math.random()*3+8]);
+
+/* ---------- 烟花 ---------- */
+var frame = 0, rockets = [], sparks = [];
+var FC = ['#ff4d6d','#ffd166','#4dd0e1','#b388ff','#7cff9b','#ff8fab','#ffffff'];
+
+/* ---------- 主循环 ---------- */
+setInterval(function(){
+  var i, s, k;
+
+  g.setTransform(1,0,0,1,0,0);
+  g.fillStyle = '#05060f';
+  g.fillRect(0,0,W,H);
+  if (!W || !H) return;
+  g.setTransform(SC,0,0,SC,OX,OY);
+
+  /* 背景星空 */
+  for (i = 0; i < bgStars.length; i++){
+    s = bgStars[i];
+    if (((frame >> 3) + i) % 10 < 7){
+      g.globalAlpha = 0.55 + 0.45 * Math.abs(Math.sin((frame + i*7) * 0.08));
+      g.fillStyle = s[3];
+      g.fillRect(s[0]-s[2], s[1]-s[2], s[2]*2, s[2]*2);
+    }
+  }
+  g.globalAlpha = 1;
+
+  /* 发光盘子 */
+  g.beginPath(); g.ellipse(400,529,192,33,0,0,6.2832); g.fillStyle='#1b2447'; g.fill();
+  g.beginPath(); g.ellipse(400,529,180,27,0,0,6.2832); g.fillStyle='#7f97c9'; g.fill();
+  g.lineWidth = 2; g.strokeStyle = '#d9e6ff'; g.stroke();
+  g.beginPath(); g.ellipse(400,529,148,17,0,0,6.2832); g.fillStyle='#adc3ea'; g.fill();
+
+  /* 蛋糕主体 */
+  g.beginPath(); g.ellipse(400,478,110,26,0,0,6.2832); g.fillStyle='#0e1740'; g.fill();
+  g.fillStyle = '#1b2a6b'; g.fillRect(290,378,220,102);
+  g.beginPath(); g.ellipse(400,377,110,27,0,0,6.2832); g.fillStyle='#26379c'; g.fill();
+  g.lineWidth = 2; g.strokeStyle = '#3b52c9'; g.stroke();
+
+  /* 蛋糕表面星空光点（五角星） */
+  for (i = 0; i < cakeStars.length; i++){
+    s = cakeStars[i];
+    g.beginPath();
+    for (k = 0; k < 10; k++){
+      var ang = -1.5708 + k * 0.6283;
+      var rr  = (k % 2 === 0) ? s[2] : s[2] * 0.42;
+      var px  = s[0] + rr * Math.cos(ang);
+      var py  = s[1] + rr * Math.sin(ang);
+      if (k === 0) g.moveTo(px,py); else g.lineTo(px,py);
+    }
+    g.closePath(); g.fillStyle = s[3]; g.fill();
+  }
+
+  /* 顶部奶油花边 */
+  for (i = 0; i < cream.length; i++){
+    s = cream[i];
+    g.beginPath(); g.ellipse(s[0],s[1],s[2],s[2]*0.75,0,0,6.2832);
+    g.fillStyle = '#e8f4ff'; g.fill();
+  }
+
+  /* 蜡烛 */
+  g.fillStyle = '#e6b8ef'; g.fillRect(392,334,16,46);
+  g.fillStyle = '#c98fdc'; g.fillRect(392,346,16,8); g.fillRect(392,362,16,8);
+  g.strokeStyle = '#5a4a3a'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(400,334); g.lineTo(400,326); g.stroke();
+
+  /* 跳动的火苗 */
+  var fl = 1 + 0.22 * Math.sin(frame * 0.55), fb = 326;
+  g.beginPath(); g.ellipse(400, fb-10*fl, 9*fl,   16*fl,   0,0,6.2832); g.fillStyle='#ff9a00'; g.fill();
+  g.beginPath(); g.ellipse(400, fb-6.5*fl, 5.5*fl, 10.5*fl, 0,0,6.2832); g.fillStyle='#ffd23f'; g.fill();
+  g.beginPath(); g.ellipse(400, fb-3.5*fl, 2.5*fl, 5.5*fl,  0,0,6.2832); g.fillStyle='#fffbe6'; g.fill();
+
+  /* 旋转星环 */
+  for (i = 0; i < 16; i++){
+    var a  = 6.2832 * i / 16 + frame * 0.045;
+    var sx = 400 + 258 * Math.cos(a);
+    var sy = 452 + 58  * Math.sin(a);
+    var sz = 1.8 + 1.44 * (Math.sin(a) + 1);
+    g.beginPath(); g.arc(sx, sy, sz, 0, 6.2832);
+    g.fillStyle = '#ffe066'; g.fill();
+  }
+
+  /* 烟花：升空 */
+  if (Math.random() < 0.07 && rockets.length < 5)
+    rockets.push([70+Math.random()*660, 600, Math.random()*2.4-1.2,
+                  -(10+Math.random()*3.5), FC[(Math.random()*FC.length)|0],
+                  90+Math.random()*190]);
+  var ra = [];
+  for (i = 0; i < rockets.length; i++){
+    s = rockets[i];
+    s[0] += s[2]; s[1] += s[3]; s[3] += 0.16;
+    if (s[1] <= s[5] || s[3] >= -1){
+      for (k = 0; k < 72; k++){
+        var aa = Math.random() * 6.2832, sp = 1.2 + Math.random() * 4.6;
+        sparks.push([s[0], s[1], Math.cos(aa)*sp, Math.sin(aa)*sp,
+                     (26 + Math.random()*24) | 0, s[4]]);
+      }
+    } else {
+      ra.push(s);
+      g.beginPath(); g.arc(s[0], s[1], 2.2, 0, 6.2832); g.fillStyle = s[4]; g.fill();
+      g.beginPath(); g.arc(s[0], s[1], 4.5, 0, 6.2832); g.strokeStyle = s[4]; g.stroke();
+    }
+  }
+  rockets = ra;
+
+  /* 烟花：绽放粒子 */
+  var sa = [];
+  for (i = 0; i < sparks.length; i++){
+    s = sparks[i];
+    s[0] += s[2]; s[1] += s[3]; s[3] += 0.11; s[2] *= 0.985; s[3] *= 0.985; s[4] -= 1;
+    if (s[4] > 0){
+      sa.push(s);
+      g.beginPath(); g.arc(s[0], s[1], Math.max(1, s[4]/14), 0, 6.2832);
+      g.fillStyle = s[5]; g.fill();
+    }
+  }
+  sparks = sa;
+  if (sparks.length > 900) sparks = sparks.slice(sparks.length - 900);
+
+  /* 文案 */
+  g.textAlign = 'center';
+  g.fillStyle = '#ffd166'; g.font = 'bold italic 30px Georgia,serif';
+  g.fillText('HAPPY BIRTHDAY', 400, 58);
+  g.fillStyle = '#8fd3ff'; g.font = 'bold 22px "Microsoft YaHei",Arial,sans-serif';
+  g.fillText(NAME, 400, 96);
+  g.fillStyle = '#c8b6ff'; g.font = '14px "Microsoft YaHei",Arial,sans-serif';
+  g.fillText('✧ 愿你所愿皆成真 ✧', 400, 582);
+
+  frame++;
+}, 40);
+
+/* ---------- 音乐：Web Audio 合成《生日快乐》，无需任何音频文件 ---------- */
+var AC = window.AudioContext || window.webkitAudioContext;
+var ac = null, started = false;
+var MEL = [[392,.5],[392,.5],[440,1],[392,1],[523,1],[494,2],
+           [392,.5],[392,.5],[440,1],[392,1],[587,1],[523,2],
+           [392,.5],[392,.5],[784,1],[659,1],[523,1],[494,1],[440,2],
+           [698,.5],[698,.5],[659,1],[523,1],[587,1],[523,2]];
+var UNIT = 0.225, SONG = 0;
+for (var m = 0; m < MEL.length; m++) SONG += MEL[m][1] * UNIT;
+SONG += 0.5;
+
+function playSong(){
+  var t = ac.currentTime + 0.06;
+  for (var k = 0; k < MEL.length; k++){
+    var d = MEL[k][1] * UNIT;
+    var o = ac.createOscillator(), gn = ac.createGain();
+    o.type = 'sine';
+    o.frequency.value = MEL[k][0];
+    gn.gain.setValueAtTime(0, t);
+    gn.gain.linearRampToValueAtTime(0.22, t + 0.015);
+    gn.gain.setValueAtTime(0.22, t + d - 0.05);
+    gn.gain.linearRampToValueAtTime(0, t + d);
+    o.connect(gn); gn.connect(ac.destination);
+    o.start(t); o.stop(t + d);
+    t += d;
+  }
+}
+
+document.getElementById('hint').addEventListener('click', function(){
+  if (started) return;
+  started = true;
+  this.style.display = 'none';
+  ac = new AC();
+  playSong();
+  setInterval(playSong, SONG * 1000);
+});
+</script>
+</body>
+</html>
