@@ -1,0 +1,201 @@
+# 生日快乐·烟花蛋糕.py
+# 只用 Python 自带库（tkinter / wave / winsound），无需 pip 安装任何东西
+import os
+import math
+import time
+import random
+import array
+import wave
+import tempfile
+import tkinter as tk
+
+# ---------- 声音模块（Windows 自带 winsound） ----------
+try:
+    import winsound
+    HAS_SOUND = True
+except Exception:
+    HAS_SOUND = False
+
+NAME = "生日快乐"        # ← 想写谁的名字，改这里
+WIN_W, WIN_H = 800, 600
+BG = "#05060f"
+FIRE_COLORS = ["#ff4d6d", "#ffd166", "#4dd0e1", "#b388ff", "#7cff9b", "#ff8fab", "#ffffff"]
+
+# ---------- 用代码合成本地《生日快乐歌》，然后循环播放 ----------
+if HAS_SOUND:
+    SR = 22050          # 采样率
+    BEAT = 0.45         # 每拍秒数（越大越慢）
+    MELODY = [
+        (392, 0.25), (392, 0.25), (440, 0.5), (392, 0.5), (523, 0.5), (494, 1.0),
+        (392, 0.25), (392, 0.25), (440, 0.5), (392, 0.5), (587, 0.5), (523, 1.0),
+        (392, 0.25), (392, 0.25), (784, 0.5), (659, 0.5), (523, 0.5), (494, 0.5), (440, 1.0),
+        (698, 0.25), (698, 0.25), (659, 0.5), (523, 0.5), (587, 0.5), (523, 1.0),
+    ]
+    buf = array.array('h')
+    for freq, dur in MELODY:
+        n = int(SR * dur * BEAT)
+        fade = max(1, int(SR * 0.015))     # 首尾淡入淡出，避免爆音
+        for i in range(n):
+            if i < fade:
+                env = i / fade
+            elif i > n - fade:
+                env = (n - i) / fade
+            else:
+                env = 1.0
+            buf.append(int(11000 * env * math.sin(2 * math.pi * freq * i / SR)))
+    music_file = os.path.join(tempfile.gettempdir(), "happy_birthday_tone.wav")
+    wf = wave.open(music_file, 'w')
+    wf.setnchannels(1)
+    wf.setsampwidth(2)
+    wf.setframerate(SR)
+    wf.writeframes(buf.tobytes())
+    wf.close()
+    try:
+        winsound.PlaySound(music_file,
+                           winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_LOOP)
+    except Exception:
+        pass
+
+# ---------- 窗口 ----------
+root = tk.Tk()
+root.title("生日快乐 · 烟花蛋糕")
+canvas = tk.Canvas(root, bg=BG, width=WIN_W, height=WIN_H, highlightthickness=0)
+canvas.pack()
+
+# ---------- 预生成静态元素 ----------
+bg_stars = []
+for _ in range(110):
+    bg_stars.append((random.uniform(0, WIN_W), random.uniform(0, 400),
+                     random.choice((1, 1, 1.5, 2)),
+                     random.choice(("#ffffff", "#cfe0ff", "#ffe9a8"))))
+
+cake_stars = []          # 蛋糕表面的星空光点（五角星）
+for _ in range(36):
+    sx = random.uniform(300, 500)
+    sy = random.uniform(388, 468)
+    R = random.uniform(3, 6)
+    col = random.choice(("#ffe066", "#ffb347", "#8fd3ff", "#ffffff"))
+    pts = []
+    for k in range(10):
+        ang = -math.pi / 2 + k * math.pi / 5
+        rr = R if k % 2 == 0 else R * 0.42
+        pts.extend([sx + rr * math.cos(ang), sy + rr * math.sin(ang)])
+    cake_stars.append((pts, col))
+
+cream = []               # 顶部奶油花边
+for i in range(11):
+    cream.append((302 + i * 19.6, 380 + random.uniform(-3, 3), random.uniform(9, 12)))
+
+# ---------- 主循环：动画 ----------
+frame = 0
+rockets = []             # 升空的烟花弹
+sparks = []              # 爆开的粒子
+running = True
+
+while running:
+    try:
+        canvas.delete("all")
+
+        # 背景闪烁星空
+        for i, (bx, by, br, bc) in enumerate(bg_stars):
+            if (frame // 6 + i) % 10 < 7:
+                canvas.create_oval(bx - br, by - br, bx + br, by + br, fill=bc, outline="")
+
+        # 发光盘子
+        canvas.create_oval(208, 496, 592, 562, fill="#1b2447", outline="")
+        canvas.create_oval(220, 502, 580, 556, fill="#7f97c9", outline="#d9e6ff", width=2)
+        canvas.create_oval(252, 512, 548, 546, fill="#adc3ea", outline="")
+
+        # 蛋糕主体（单层圆柱：底椭圆 + 侧壁 + 顶椭圆）
+        canvas.create_oval(290, 452, 510, 504, fill="#0e1740", outline="")
+        canvas.create_rectangle(290, 378, 510, 480, fill="#1b2a6b", outline="")
+        canvas.create_oval(290, 350, 510, 404, fill="#26379c", outline="#3b52c9", width=2)
+
+        # 蛋糕上的星空光点
+        for pts, col in cake_stars:
+            canvas.create_polygon(pts, fill=col, outline="")
+
+        # 顶部奶油花边
+        for cxp, cyp, cr in cream:
+            canvas.create_oval(cxp - cr, cyp - cr * 0.75, cxp + cr, cyp + cr * 0.75,
+                               fill="#e8f4ff", outline="")
+
+        # 蜡烛
+        canvas.create_rectangle(392, 334, 408, 380, fill="#e6b8ef", outline="#b98cc9")
+        canvas.create_rectangle(392, 346, 408, 354, fill="#c98fdc", outline="")
+        canvas.create_rectangle(392, 362, 408, 370, fill="#c98fdc", outline="")
+        canvas.create_line(400, 334, 400, 326, fill="#5a4a3a", width=2)
+
+        # 会跳动的火苗
+        fl = 1 + 0.22 * math.sin(frame * 0.55)
+        fb = 326
+        canvas.create_oval(400 - 9 * fl, fb - 26 * fl, 400 + 9 * fl, fb + 6 * fl,
+                           fill="#ff9a00", outline="")
+        canvas.create_oval(400 - 5.5 * fl, fb - 17 * fl, 400 + 5.5 * fl, fb + 4 * fl,
+                           fill="#ffd23f", outline="")
+        canvas.create_oval(400 - 2.5 * fl, fb - 9 * fl, 400 + 2.5 * fl, fb + 2 * fl,
+                           fill="#fffbe6", outline="")
+
+        # 围绕蛋糕旋转的星环（"转动"效果）
+        for k in range(16):
+            ang = 2 * math.pi * k / 16 + frame * 0.045
+            px = 400 + 258 * math.cos(ang)
+            py = 452 + 58 * math.sin(ang)
+            sz = 1.8 + 1.44 * (math.sin(ang) + 1)
+            canvas.create_oval(px - sz, py - sz, px + sz, py + sz, fill="#ffe066", outline="")
+
+        # 烟花：升空
+        if random.random() < 0.07 and len(rockets) < 5:
+            rockets.append([random.uniform(70, 730), 600.0,
+                            random.uniform(-1.2, 1.2), random.uniform(-13.5, -10.0),
+                            random.choice(FIRE_COLORS), random.uniform(90, 280)])
+        r_alive = []
+        for r in rockets:
+            r[0] += r[2]
+            r[1] += r[3]
+            r[3] += 0.16
+            if r[1] <= r[5] or r[3] >= -1.0:          # 到达高度 → 炸开
+                for _ in range(72):
+                    a = random.uniform(0, 2 * math.pi)
+                    sp = random.uniform(1.2, 5.8)
+                    sparks.append([r[0], r[1], math.cos(a) * sp, math.sin(a) * sp,
+                                   random.randint(26, 50), r[4]])
+            else:
+                r_alive.append(r)
+                canvas.create_oval(r[0] - 2.2, r[1] - 2.2, r[0] + 2.2, r[1] + 2.2,
+                                   fill=r[4], outline="")
+                canvas.create_oval(r[0] - 4.5, r[1] - 4.5, r[0] + 4.5, r[1] + 4.5,
+                                   fill="", outline=r[4])
+        rockets = r_alive
+
+        # 烟花：绽放的粒子（受重力下落、逐渐消散）
+        s_alive = []
+        for s in sparks:
+            s[0] += s[2]
+            s[1] += s[3]
+            s[3] += 0.11
+            s[2] *= 0.985
+            s[3] *= 0.985
+            s[4] -= 1
+            if s[4] > 0:
+                s_alive.append(s)
+                sz = max(1.0, s[4] / 14.0)
+                canvas.create_oval(s[0] - sz, s[1] - sz, s[0] + sz, s[1] + sz,
+                                   fill=s[5], outline="")
+        sparks = s_alive
+        if len(sparks) > 900:                          # 粒子上限，防卡顿
+            sparks = sparks[-900:]
+
+        # 文案
+        canvas.create_text(400, 48, text="HAPPY BIRTHDAY", fill="#ffd166",
+                           font=("Georgia", 30, "bold italic"))
+        canvas.create_text(400, 92, text=NAME, fill="#8fd3ff",
+                           font=("Microsoft YaHei", 20, "bold"))
+        canvas.create_text(400, 578, text="✧ 愿你所愿皆成真 ✧", fill="#c8b6ff",
+                           font=("Microsoft YaHei", 14))
+
+        root.update()
+    except tk.TclError:                                # 关窗后安全退出
+        break
+    frame += 1
+    time.sleep(0.04)
